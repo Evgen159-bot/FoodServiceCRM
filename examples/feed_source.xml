@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Ads formatVersion="3" target="Avito.ru">
+  <Ad>
+    <Id>POL-CM107S</Id>
+    <Category>Оборудование для бизнеса</Category>
+    <Title>Шкаф холодильный POLAIR CM107-S</Title>
+    <Description><![CDATA[<p>Шкаф холодильный <strong>POLAIR CM107-S</strong>, 700 л.</p>]]></Description>
+    <Price>129990</Price>
+    <Images><Image url="https://example.com/cm107s.jpg"/></Images>
+  </Ad>
+  <Ad>
+    <Id>POL-CM108S</Id>
+    <Category>Оборудование для бизнеса</Category>
+    <Title>Шкаф холодильный POLAIR CM108-S</Title>
+    <Description><![CDATA[<p>Шкаф холодильный <strong>POLAIR CM108-S</strong>, 800 л.</p>]]></Description>
+    <Price>154990</Price>
+  </Ad>
+  <Ad>
+    <Id>ABAT-KPEM60</Id>
+    <Category>Оборудование для бизнеса</Category>
+    <Title>Котёл пищеварочный ABAT КПЭМ-60/7Т</Title>
+    <Description><![CDATA[Котёл пищеварочный электрический ABAT.]]></Description>
+    <Price>349990</Price>
+  </Ad>
+  <Ad>
+    <Id>HIC-VRC1</Id>
+    <Category>Оборудование для бизнеса</Category>
+    <Title>Витрина холодильная HICOLD VRC 1</Title>
+    <Description><![CDATA[Витрина холодильная HICOLD VRC 1.]]></Description>
+    <Price>79990</Price>
+  </Ad>
+  <Ad>
+    <Id>RUB-STOL</Id>
+    <Category>Оборудование для бизнеса</Category>
+    <Title>Стол производственный 1200 мм</Title>
+    <Description><![CDATA[Стол из нержавеющей стали.]]></Description>
+    <Price>22190</Price>
+  </Ad>
+</Ads>

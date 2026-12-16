@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# IDE
+.idea/
+.vscode/
+
+# Секреты и локальные настройки
+.env
+*.env
+config.yaml
+
+# Рабочие данные: каталог, прайсы, курсы, состояние
+data/
+out/
+
+# OS
+.DS_Store
+Thumbs.db

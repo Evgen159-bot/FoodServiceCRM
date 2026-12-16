@@ -1,0 +1,7 @@
+# Черновик. Уточнить по реальному прайсу: runner inspect data/prices/<файл>.xlsx -s rosholod
+code: rosholod
+name: Росхолод
+currency: USD
+sheet: auto
+header_row: auto
+columns: {}
