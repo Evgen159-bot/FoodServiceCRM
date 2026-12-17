@@ -78,3 +78,24 @@ def test_typo_rejected_by_previous_rate_when_cbr_unavailable(tmp_path):
         book.set_rate("Росхолод", "USD", D("8.4"), date.today())
     assert book.resolve("Росхолод", "USD").value == D(84)
     book.set_rate("Росхолод", "USD", D("85.1"), date.today())
+
+
+def test_every_supplier_has_own_usd_and_eur(tmp_path):
+    book = RateBook(tmp_path / "rates.yaml")
+    table = {
+        "Росхолод": ("84.00", "98.50"),
+        "ГРК Смирновъ": ("83.00", "96.00"),
+        "СПО": ("85.20", "99.10"),
+        "Метраном": ("82.70", "97.30"),
+    }
+    for name, (usd, eur) in table.items():
+        book.set_rate(name, "USD", D(usd), date.today())
+        book.set_rate(name, "EUR", D(eur), date.today())
+    book.save()
+    again = RateBook(tmp_path / "rates.yaml")
+    for name, (usd, eur) in table.items():
+        assert again.resolve(name, "USD").value == D(usd)
+        assert again.resolve(name, "EUR").value == D(eur)
+    # у нового поставщика курса нет — никаких подстановок чужого курса
+    with pytest.raises(MissingRate):
+        again.resolve("Новый поставщик", "USD")
