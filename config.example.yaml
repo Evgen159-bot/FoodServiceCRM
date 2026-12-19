@@ -7,6 +7,8 @@ paths:
   feed_out: out/feed.xml             # итоговый фид, его забирает Авито
   backup_dir: out/backup
   suppliers_dir: suppliers           # YAML-конфиги поставщиков
+  env_file: .env                     # ключи Avito API (AVITO_CLIENT_ID, AVITO_CLIENT_SECRET)
+  avito_items: data/avito_items.csv  # снимок объявлений из API (pull-items)
 
 pricing:
   buffer_pct: 0            # поставщик уже заложил запас в свой курс
@@ -30,6 +32,10 @@ rates:
   max_age_days: 3
   cbr_warn_deviation_pct: 10
   cbr_block_deviation_pct: 25
+
+avito:
+  publish_via: feed        # feed — через XML-фид; api — через Avito API (ключи в .env)
+  default_limit: 20        # apply --via api без --limit меняет не больше стольких объявлений
 
 notify:
   channel: console

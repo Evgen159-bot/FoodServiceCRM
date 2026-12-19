@@ -43,6 +43,17 @@ CREATE TABLE IF NOT EXISTS approvals (
     used INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (avito_id, price)
 );
+CREATE TABLE IF NOT EXISTS api_changes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id INTEGER NOT NULL REFERENCES runs(id),
+    avito_id TEXT NOT NULL,
+    item_id INTEGER NOT NULL,
+    old_price TEXT,
+    new_price TEXT NOT NULL,
+    ok INTEGER NOT NULL,
+    error TEXT DEFAULT '',
+    at TEXT NOT NULL
+);
 """
 
 
@@ -131,10 +142,31 @@ class Storage:
         self.db.execute("UPDATE approvals SET used=1 WHERE avito_id=? AND price=?", (avito_id, str(price)))
         self.db.commit()
 
+    # --- правки цен через Avito API ---------------------------------------
+    def add_api_change(self, run_id: int, avito_id: str, item_id: int, old_price: Decimal | None,
+                       new_price: Decimal, ok: bool, error: str = "") -> None:
+        self.db.execute(
+            "INSERT INTO api_changes(run_id, avito_id, item_id, old_price, new_price, ok, error, at)"
+            " VALUES(?,?,?,?,?,?,?,?)",
+            (run_id, avito_id, int(item_id), _s(old_price), str(new_price), int(ok), error, _now()),
+        )
+        self.db.commit()
+
+    def api_changes(self, run_id: int) -> list[sqlite3.Row]:
+        return self.db.execute("SELECT * FROM api_changes WHERE run_id=? ORDER BY id", (run_id,)).fetchall()
+
+    def last_run_with_api_changes(self, mode: str) -> int | None:
+        """Последний прогон этого режима, в котором через API реально изменилась хотя бы одна цена."""
+        row = self.db.execute(
+            "SELECT r.id FROM runs r WHERE r.mode=? AND r.status IN ('ok','partial') AND EXISTS"
+            " (SELECT 1 FROM api_changes c WHERE c.run_id=r.id AND c.ok=1) ORDER BY r.id DESC LIMIT 1", (mode,)
+        ).fetchone()
+        return int(row["id"]) if row else None
+
     def last_holds(self) -> list[sqlite3.Row]:
         """HOLD-позиции последнего прогона plan/apply."""
         row = self.db.execute(
-            "SELECT id FROM runs WHERE mode IN ('plan','apply') AND status != 'started' ORDER BY id DESC LIMIT 1"
+            "SELECT id FROM runs WHERE mode IN ('plan','apply','apply-api') AND status != 'started' ORDER BY id DESC LIMIT 1"
         ).fetchone()
         if not row:
             return []

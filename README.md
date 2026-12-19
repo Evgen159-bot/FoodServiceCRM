@@ -65,7 +65,46 @@ python -m avito_pricer.runner validate
 все должны сойтись до рубля. Полный план запуска — в [docs/PLAN.md](docs/PLAN.md).
 
 Другие команды: `rollback` (вернуть предыдущий фид), `history <avito_id>` (история цены).
-Коды выхода: 4 — нет курса, 5 — курс устарел, 6 — batch-guard, 7 — курс похож на опечатку, 8 — фид не прошёл проверку.
+Коды выхода: 4 — нет курса, 5 — курс устарел, 6 — batch-guard, 7 — курс похож на опечатку, 8 — фид не прошёл проверку,
+9 — ошибка Avito API.
+
+## Цены через Avito API (вместо фида)
+
+Avito API меняет цену прямо в объявлении, без файла Автозагрузки: `POST /core/v1/items/{id}/update_price`,
+до 150 объявлений в минуту. Расчёт, курсы и guardrails те же, меняется только способ записи.
+
+1. На странице [avito.ru/professionals/api](https://www.avito.ru/professionals/api) возьмите `client_id`
+   и `client_secret` и положите их в файл `.env` рядом с `config.yaml` (шаблон — `.env.example`).
+   `.env` в git не попадает. Ключи никому не пересылайте.
+2. Проверки, которые ничего не меняют на Авито:
+
+```bash
+python -m avito_pricer.runner api-status          # ключи работают? включена ли Автозагрузка?
+python -m avito_pricer.runner pull-items          # все объявления с ценами → data/avito_items.csv
+python -m avito_pricer.runner init-state --from-api   # текущие цены с Авито = «прежние» цены
+python -m avito_pricer.runner plan --csv out/plan.csv
+python -m avito_pricer.runner apply --via api     # холостой прогон: печатает, что отправил бы
+```
+
+3. Пилот, только когда план сверен вручную:
+
+```bash
+python -m avito_pricer.runner apply --via api --confirm --limit 1
+python -m avito_pricer.runner apply --via api --confirm --limit 10
+python -m avito_pricer.runner rollback --via api            # что вернёт откат (холостой)
+python -m avito_pricer.runner rollback --via api --confirm  # вернуть цены последнего прогона
+```
+
+Как это защищено:
+- без `--confirm` на Авито ничего не уходит; без `--limit` за раз меняется не больше `avito.default_limit` (20);
+- если цену на Авито поменяли вручную и она не совпадает с запомненной, объявление пропускается;
+- после записи цены перечитываются с Авито и сверяются; каждая правка с прежней ценой пишется в базу для отката.
+
+Номер объявления на Авито берётся из колонки `item_id` каталога. Если её нет, он ищется через API по `avito_id`
+(Id из файла Автозагрузки). **Если Автозагрузка включена и в её файле есть цена, очередная загрузка может вернуть
+старую цену поверх цены из API** — `api-status` об этом предупредит.
+
+Чтобы `apply` и `rollback` всегда шли через API, поставьте в `config.yaml` `avito: publish_via: api`.
 
 ## Данные
 
@@ -76,6 +115,8 @@ python -m avito_pricer.runner validate
 | `data/feed_source.xml` | текущий фид Автозагрузки, если он уже есть |
 | `suppliers/<код>.yaml` | как читать прайс поставщика. Шаблон: `suppliers/example.yaml` |
 | `out/feed.xml` | итоговый фид, его забирает Авито |
+| `data/avito_items.csv` | снимок объявлений из Avito API (`pull-items`) |
+| `.env` | ключи Avito API, в git не попадает |
 
 `data/`, `out/` и `config.yaml` в git не попадают: там рабочие цены и настройки.
 
@@ -88,3 +129,4 @@ pytest
 Покрыты округление, формула, guardrails, курсы и алиасы, разбор «грязного» прайса
 (`scripts/make_test_price.py`), сопоставление с кириллическими двойниками, правка фида с CDATA,
 и приёмочные сценарии: полный цикл, повторный apply, курс +5% и +20%, batch-guard, откат, режим build.
+Работа через Avito API проверяется на поддельном Авито (`tests/test_avito_api.py`), в сеть тесты не ходят.

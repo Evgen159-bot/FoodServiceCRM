@@ -5,7 +5,10 @@
 
 Коды выхода: 0 — ок, 2 — ошибка настроек/каталога, 4 — нет курса,
 5 — курс устарел, 6 — batch-guard остановил прогон, 7 — курс похож на опечатку,
-8 — фид не прошёл проверку.
+8 — фид не прошёл проверку, 9 — ошибка Avito API.
+
+Через Avito API (ключи в .env):  api-status → pull-items → init-state --from-api →
+plan → apply --via api (холостой) → apply --via api --confirm --limit 10
 """
 
 from __future__ import annotations
@@ -18,7 +21,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from . import guardrails, notify
+from . import api_cmds, guardrails, notify
+from .avito_api import AvitoApiError
 from .catalog import CatalogError, load_catalog
 from .config import ConfigError, load_config
 from .engine import Plan, build_plan
@@ -28,6 +32,7 @@ from .rates import MissingRate, RateBook, StaleRate, SuspiciousRate
 from .storage import Storage
 
 EXIT_CONFIG, EXIT_MISSING_RATE, EXIT_STALE, EXIT_BATCH, EXIT_SUSPICIOUS, EXIT_INVALID = 2, 4, 5, 6, 7, 8
+EXIT_API = 9
 
 
 def _out(msg: str = "") -> None:
@@ -85,6 +90,8 @@ def _write_csv(plan: Plan, path: Path) -> None:
 # --- команды ------------------------------------------------------------
 
 def cmd_init_state(cfg, store, args) -> int:
+    if args.from_api:
+        return api_cmds.cmd_init_state_api(cfg, store, args)
     src = Path(args.feed) if args.feed else cfg.path("feed_source")
     if not src.exists():
         _err(f"Фид не найден: {src}. Если Автозагрузка ещё не настроена, состояние "
@@ -177,6 +184,15 @@ def _backup(cfg, path: Path) -> Path | None:
 
 
 def cmd_apply(cfg, store, args) -> int:
+    via = args.via or cfg.raw["avito"]["publish_via"]
+    if via == "api":
+        plan = _make_plan(cfg, store, args)
+        _print_plan(plan)
+        _out("")
+        return api_cmds.cmd_apply_api(cfg, store, plan, args)
+    if args.confirm or args.limit is not None or args.ids:
+        _err("--confirm, --limit и --ids работают только с --via api")
+        return EXIT_CONFIG
     plan = _make_plan(cfg, store, args)
     run_id = store.start_run("apply")
     try:
@@ -315,6 +331,8 @@ def cmd_validate(cfg, store, args) -> int:
 
 
 def cmd_rollback(cfg, store, args) -> int:
+    if (args.via or cfg.raw["avito"]["publish_via"]) == "api":
+        return api_cmds.cmd_rollback_api(cfg, store, args)
     bdir = cfg.path("backup_dir")
     backups = sorted(bdir.glob("feed_*.xml")) if bdir.exists() else []
     if args.backup:
@@ -354,6 +372,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("init-state", help="запомнить текущие цены из фида")
     s.add_argument("--feed", help="путь к фиду (по умолчанию paths.feed_source)")
+    s.add_argument("--from-api", action="store_true", help="взять текущие цены с Авито через API")
 
     s = sub.add_parser("set-rate", help="ввести курс поставщика")
     s.add_argument("-s", "--supplier", required=True)
@@ -376,6 +395,11 @@ def build_parser() -> argparse.ArgumentParser:
             s.add_argument("--csv", help="сохранить полный план в CSV")
         else:
             s.add_argument("--mode", choices=("patch", "build"), help="по умолчанию patch, если есть фид")
+            s.add_argument("--via", choices=("feed", "api"), help="куда публиковать (по умолчанию avito.publish_via)")
+            s.add_argument("--confirm", action="store_true", help="api: действительно отправить цены на Авито")
+            s.add_argument("--limit", type=int, help="api: не больше N объявлений за прогон")
+            s.add_argument("--ids", nargs="+", help="api: только эти avito_id каталога")
+            s.add_argument("--no-verify", action="store_true", help="api: не перечитывать цены после записи")
 
     sub.add_parser("holds", help="HOLD-позиции последнего прогона")
     s = sub.add_parser("approve", help="подтвердить HOLD")
@@ -387,6 +411,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("rollback", help="вернуть предыдущий фид")
     s.add_argument("--backup", help="конкретный файл бэкапа")
+    s.add_argument("--via", choices=("feed", "api"), help="откат фида или цен, изменённых через API")
+    s.add_argument("--run", type=int, help="api: номер прогона apply (по умолчанию последний)")
+    s.add_argument("--confirm", action="store_true", help="api: действительно вернуть цены на Авито")
+
+    sub.add_parser("api-status", help="проверить ключи Avito API и настройки Автозагрузки")
+    s = sub.add_parser("pull-items", help="снимок объявлений с ценами из Avito API")
+    s.add_argument("--out", help="куда сохранить CSV (по умолчанию paths.avito_items)")
 
     s = sub.add_parser("history", help="история цены объявления")
     s.add_argument("avito_id")
@@ -397,6 +428,7 @@ COMMANDS = {
     "init-state": cmd_init_state, "set-rate": cmd_set_rate, "rates": cmd_rates, "plan": cmd_plan,
     "apply": cmd_apply, "holds": cmd_holds, "approve": cmd_approve, "validate": cmd_validate,
     "rollback": cmd_rollback, "history": cmd_history,
+    "api-status": api_cmds.cmd_api_status, "pull-items": api_cmds.cmd_pull_items,
 }
 
 
@@ -429,6 +461,9 @@ def main(argv: list[str] | None = None) -> int:
     except CatalogError as exc:
         _err(f"[ОШИБКА каталога] {exc}")
         return EXIT_CONFIG
+    except AvitoApiError as exc:
+        _err(f"[ОШИБКА Avito API] {exc}")
+        return EXIT_API
     finally:
         store.close()
 

@@ -23,6 +23,8 @@ DEFAULTS: dict[str, Any] = {
         "feed_out": "out/feed.xml",
         "backup_dir": "out/backup",
         "suppliers_dir": "suppliers",
+        "env_file": ".env",                    # ключи Avito API, в git не попадает
+        "avito_items": "data/avito_items.csv",  # снимок объявлений из API (pull-items)
     },
     "pricing": {
         # Буфер поверх курса поставщика. По умолчанию 0: поставщик уже
@@ -50,6 +52,13 @@ DEFAULTS: dict[str, Any] = {
         # Отклонение, при котором plan/apply предупреждают.
         "cbr_warn_deviation_pct": 10,
         "cbr_url": "https://www.cbr-xml-daily.ru/daily_json.js",
+    },
+    "avito": {
+        # feed — цены через XML-фид Автозагрузки; api — через Avito API (update_price).
+        "publish_via": "feed",
+        "base_url": "https://api.avito.ru",
+        # Сколько объявлений apply --via api меняет за раз без явного --limit.
+        "default_limit": 20,
     },
     "notify": {
         # console | telegram | max. Канал для бота окончательно не выбран.
