@@ -22,14 +22,18 @@ CRM для компании, которая продаёт оборудован�
   Пока Автозагрузка не настроена, фид собирается из каталога (режим build).
 - Каждое решение пишется в SQLite: по любой цене видно, каким курсом, наценкой и округлением она получена.
 
+## Работа в PyCharm
+
+Структура проекта, готовые кнопки запуска и что заполнить — [docs/PYCHARM.md](docs/PYCHARM.md).
+Шаблоны для заполнения — в папке `templates/`.
+
 ## Установка (Windows, PyCharm)
 
 ```bash
 python -m venv .venv
 .venv\Scripts\activate            # Linux/macOS: source .venv/bin/activate
 pip install -r requirements-dev.txt
-copy config.example.yaml config.yaml
-mkdir data
+python scripts/setup_workspace.py   # .env, config.yaml, data/catalog.csv из шаблонов
 ```
 
 ## Первый запуск на реальных данных
