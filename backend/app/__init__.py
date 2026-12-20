@@ -1,0 +1,1 @@
+"""FoodServiceCRM: бэкенд (FastAPI + PostgreSQL)."""

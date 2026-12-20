@@ -1,0 +1,10 @@
+{
+  "name": "FoodServiceCRM",
+  "short_name": "CRM",
+  "lang": "ru",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4F5F7",
+  "theme_color": "#1E56D9",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
